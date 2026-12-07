@@ -20,7 +20,7 @@ import (
 	"github.com/bytetopia/quote0-link/app/internal/render"
 )
 
-const maxSymbols = 3
+const maxSymbols = 4
 
 var (
 	marketCode = regexp.MustCompile(`^(sh|sz|bj)\d{6}$|^hk\d{5}$`)
@@ -39,13 +39,13 @@ type Source struct {
 }
 
 func (*Source) Info() plugin.Info {
-	return plugin.Info{ID: "stock", Name: "股票行情", Note: "腾讯行情接口，支持 A 股（600519）、港股（00700）和美股（AAPL），每个任务最多 3 个代码。"}
+	return plugin.Info{ID: "stock", Name: "股票行情", Note: "腾讯行情接口，支持 A 股（600519）、港股（00700）和美股（AAPL），每个任务最多 4 个代码。"}
 }
 
 func (*Source) Fields() []plugin.Field {
 	return []plugin.Field{{
 		Key: "symbols", Label: "股票代码", Placeholder: "600519, 00700, AAPL", Required: true,
-		Help: "最多 3 个，用逗号或空格分隔；一个代码显示大字价格，多个代码显示列表。",
+		Help: "最多 4 个，用逗号或空格分隔；一个代码显示大字价格，多个代码显示列表。",
 	}}
 }
 
@@ -160,6 +160,10 @@ func parseQuotes(body string, symbols []string) ([]quote, error) {
 		if !ok {
 			return nil, fmt.Errorf("未找到 %s 的行情", symbol)
 		}
+		// US company names are long English strings; the ticker is more readable.
+		if strings.HasPrefix(symbol, "us") {
+			item.name = strings.ToUpper(symbol[2:])
+		}
 		quotes = append(quotes, item)
 	}
 	if len(quotes) == 0 {
@@ -208,7 +212,7 @@ func card(name string, quotes []quote) render.Card {
 	}
 	lines := make([]string, 0, len(quotes))
 	for _, item := range quotes {
-		lines = append(lines, shorten(item.name, 5)+"  "+item.price+"  "+signed(item.percent)+"%")
+		lines = append(lines, shorten(item.name, 5)+"\t"+item.price+"\t"+signed(item.percent)+"%")
 	}
-	return render.Card{Template: "card", Title: name, Subtitle: "行情 · " + quotes[0].time, Body: strings.Join(lines, "\n")}
+	return render.Card{Template: "list", Title: name, Subtitle: quotes[0].time, Body: strings.Join(lines, "\n")}
 }

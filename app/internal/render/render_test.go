@@ -95,6 +95,56 @@ func TestBundledCJKFont(t *testing.T) {
 	}
 }
 
+func TestListTableAlignsColumns(t *testing.T) {
+	renderer, err := New("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	frame, err := renderer.Draw(Card{Template: "list", Title: "股票行情", Subtitle: "11-23 13:59",
+		Body: "中国平安保险\t12345.00\t+0.85%\nAAPL\t234.56\t-10.19%\n腾讯\t5.1\t+1%"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ink := func(x, y int) bool {
+		offset := (width-1-x)*device.Width + y
+		return frame[offset/8]&(0x80>>(offset%8)) == 0
+	}
+	// Each body row's rightmost glyph (the "%" sign) should end at the same edge.
+	for row := 0; row < 3; row++ {
+		right := 0
+		for y := 58 + row*23 - 14; y <= 58+row*23; y++ {
+			for x := 0; x < width; x++ {
+				if ink(x, y) {
+					right = max(right, x)
+				}
+			}
+		}
+		if right < width-16 || right > width-12 {
+			t.Errorf("row %d ends at x=%d, want right-aligned near %d", row, right, width-12)
+		}
+	}
+	// A long first cell is trimmed so a blank gap remains before the price.
+	blank := 0
+	for x := 12; x < 200; x++ { // name and price columns only
+
+		empty := true
+		for y := 58 - 14; y <= 58; y++ {
+			empty = empty && !ink(x, y)
+		}
+		if empty {
+			blank++
+			if blank >= 8 {
+				break
+			}
+		} else {
+			blank = 0
+		}
+	}
+	if blank < 8 {
+		t.Error("long first column collides with the next column")
+	}
+}
+
 func TestTextStaysCrisp(t *testing.T) {
 	renderer, err := New("")
 	if err != nil {

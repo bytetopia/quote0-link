@@ -79,7 +79,7 @@ func (renderer Renderer) Draw(card Card) (device.Frame, error) {
 			}
 		}
 	case "text":
-		if err := renderer.text(canvas, card.Body, 24, 12, 31, 4); err != nil {
+		if err := renderer.text(canvas, card.Body, 24, 12, 31, 4, width-24); err != nil {
 			return device.Frame{}, err
 		}
 	case "card":
@@ -88,29 +88,71 @@ func (renderer Renderer) Draw(card Card) (device.Frame, error) {
 			value         string
 			size, y, rows int
 		}{{card.Title, 23, 30, 1}, {card.Subtitle, 14, 53, 1}, {card.Body, 19, 92, 3}} {
-			if err := renderer.text(canvas, line.value, line.size, 12, line.y, line.rows); err != nil {
+			if err := renderer.text(canvas, line.value, line.size, 12, line.y, line.rows, width-24); err != nil {
 				return device.Frame{}, err
 			}
+		}
+	case "list":
+		// Compact header: title on the left, subtitle right-aligned on the same
+		// line, leaving room for four body rows.
+		subtitleWidth, err := renderer.measure(card.Subtitle, 14)
+		if err != nil {
+			return device.Frame{}, err
+		}
+		if err := renderer.text(canvas, card.Subtitle, 14, width-12-subtitleWidth, 24, 1, subtitleWidth+1); err != nil {
+			return device.Frame{}, err
+		}
+		titleWidth := width - 24 - subtitleWidth
+		if card.Subtitle != "" {
+			titleWidth -= 8
+		}
+		if err := renderer.text(canvas, card.Title, 20, 12, 24, 1, titleWidth); err != nil {
+			return device.Frame{}, err
+		}
+		draw.Draw(canvas, image.Rect(12, 32, width-12, 34), image.Black, image.Point{}, draw.Src)
+		write := renderer.text
+		if strings.Contains(card.Body, "\t") {
+			write = renderer.table
+		}
+		if err := write(canvas, card.Body, 19, 12, 58, 4, width-24); err != nil {
+			return device.Frame{}, err
 		}
 	case "image":
 		if err := paintImage(canvas, card.Image); err != nil {
 			return device.Frame{}, err
 		}
 	default:
-		return device.Frame{}, errors.New("unknown template; use text, card, image or test")
+		return device.Frame{}, errors.New("unknown template; use text, card, list, image or test")
 	}
 	return pack(canvas), nil
 }
 
-func (renderer Renderer) text(canvas *image.Gray, text string, size, x, y, rows int) error {
-	if len(text) > 4096 {
-		return errors.New("text field exceeds 4096 bytes")
-	}
+func (renderer Renderer) face(text string, size int) (font.Face, error) {
 	selected := renderer.font
 	if renderer.fallback != nil && strings.IndexFunc(text, func(value rune) bool { return value > 127 }) >= 0 {
 		selected = renderer.fallback
 	}
-	face, err := opentype.NewFace(selected, &opentype.FaceOptions{Size: float64(size), DPI: 72, Hinting: font.HintingFull})
+	return opentype.NewFace(selected, &opentype.FaceOptions{Size: float64(size), DPI: 72, Hinting: font.HintingFull})
+}
+
+// measure returns the pixel width of a single line of text.
+func (renderer Renderer) measure(text string, size int) (int, error) {
+	if text == "" {
+		return 0, nil
+	}
+	face, err := renderer.face(text, size)
+	if err != nil {
+		return 0, err
+	}
+	defer face.Close()
+	return font.MeasureString(face, text).Ceil(), nil
+}
+
+func (renderer Renderer) text(canvas *image.Gray, text string, size, x, y, rows, maxWidth int) error {
+	if len(text) > 4096 {
+		return errors.New("text field exceeds 4096 bytes")
+	}
+	face, err := renderer.face(text, size)
 	if err != nil {
 		return err
 	}
@@ -123,7 +165,7 @@ func (renderer Renderer) text(canvas *image.Gray, text string, size, x, y, rows 
 	line := ""
 	for _, value := range text {
 		next := line + string(value)
-		if value == '\n' || (line != "" && drawer.MeasureString(next).Ceil() > width-2*x) {
+		if value == '\n' || (line != "" && drawer.MeasureString(next).Ceil() > maxWidth) {
 			drawer.Dot = fixed.P(x, y)
 			drawer.DrawString(line)
 			rows--
@@ -139,6 +181,70 @@ func (renderer Renderer) text(canvas *image.Gray, text string, size, x, y, rows 
 	}
 	drawer.Dot = fixed.P(x, y)
 	drawer.DrawString(line)
+	return nil
+}
+
+// table draws tab-separated lines as aligned columns: the first column is
+// left-aligned and the others are right-aligned, with the last column flush
+// against the right edge. Lines beyond rows are dropped.
+func (renderer Renderer) table(canvas *image.Gray, text string, size, x, y, rows, maxWidth int) error {
+	if len(text) > 4096 {
+		return errors.New("text field exceeds 4096 bytes")
+	}
+	face, err := renderer.face(text, size)
+	if err != nil {
+		return err
+	}
+	defer face.Close()
+	lines := strings.Split(text, "\n")
+	if len(lines) > rows {
+		lines = lines[:rows]
+	}
+	cells := make([][]string, len(lines))
+	var widths []int
+	for i, line := range lines {
+		cells[i] = strings.Split(line, "\t")
+		for col, cell := range cells[i] {
+			if col == len(widths) {
+				widths = append(widths, 0)
+			}
+			widths[col] = max(widths[col], font.MeasureString(face, cell).Ceil())
+		}
+	}
+	const gap = 12
+	rights := make([]int, len(widths))
+	for col := len(widths) - 1; col > 0; col-- {
+		rights[col] = x + maxWidth
+		if col < len(widths)-1 {
+			rights[col] = rights[col+1] - widths[col+1] - gap
+		}
+	}
+	// The first column gives way when the right-aligned columns need the room.
+	firstWidth := maxWidth
+	if len(widths) > 1 {
+		firstWidth = rights[1] - widths[1] - gap - x
+	}
+	mask := image.NewAlpha(canvas.Bounds())
+	defer inkMask(canvas, mask)
+	drawer := font.Drawer{Dst: mask, Src: image.Opaque, Face: face}
+	for _, row := range cells {
+		for col, cell := range row {
+			left := x
+			if col == 0 && drawer.MeasureString(cell).Ceil() > firstWidth {
+				runes := []rune(cell)
+				for len(runes) > 0 && drawer.MeasureString(string(runes)+"…").Ceil() > firstWidth {
+					runes = runes[:len(runes)-1]
+				}
+				cell = string(runes) + "…"
+			}
+			if col > 0 {
+				left = rights[col] - drawer.MeasureString(cell).Ceil()
+			}
+			drawer.Dot = fixed.P(left, y)
+			drawer.DrawString(cell)
+		}
+		y += size + 4
+	}
 	return nil
 }
 

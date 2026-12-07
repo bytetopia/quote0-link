@@ -36,8 +36,11 @@ func TestNormalize(t *testing.T) {
 	if err != nil || settings["symbols"] != "sh600519,hk00700,usAAPL" {
 		t.Fatalf("got %v %v", settings, err)
 	}
-	if _, err := source.Normalize(map[string]string{"symbols": "1 2 3 4"}); err == nil {
-		t.Fatal("accepted four symbols")
+	if _, err := source.Normalize(map[string]string{"symbols": "1 2 3 4"}); err != nil {
+		t.Fatalf("rejected four symbols: %v", err)
+	}
+	if _, err := source.Normalize(map[string]string{"symbols": "1 2 3 4 5"}); err == nil {
+		t.Fatal("accepted five symbols")
 	}
 	if _, err := source.Normalize(nil); err == nil {
 		t.Fatal("accepted no symbols")
@@ -58,6 +61,10 @@ func TestParseQuotes(t *testing.T) {
 	quotes, err := parseQuotes(body, []string{"sh600519"})
 	if err != nil || quotes[0].name != "贵州茅台" || quotes[0].time != "11-23 13:59" || quotes[0].percent != "-0.85" {
 		t.Fatalf("got %+v %v", quotes, err)
+	}
+	us := `v_usAAPL="` + fields(map[int]string{1: "苹果", 2: "AAPL.OQ", 3: "234.56", 30: "2026-11-20 16:00:04", 31: "1.0", 32: "0.43"}) + `";`
+	if quotes, err := parseQuotes(us, []string{"usAAPL"}); err != nil || quotes[0].name != "AAPL" {
+		t.Fatalf("us: got %+v %v", quotes, err)
 	}
 	if _, err := parseQuotes(body, []string{"sh600519", "hk00700"}); err == nil {
 		t.Fatal("missing symbol not reported")
@@ -91,7 +98,7 @@ func TestFetch(t *testing.T) {
 		t.Fatalf("single: %+v %v (query %q)", card, err, query)
 	}
 	card, err = source.Fetch(context.Background(), plugin.Job{Name: "自选", Settings: map[string]string{"symbols": "sh600519,hk00700"}})
-	if err != nil || card.Title != "自选" || card.Body != "贵州茅台  1450.00  +0.85%\n腾讯控股  520.000  -0.19%" {
+	if err != nil || card.Template != "list" || card.Title != "自选" || card.Subtitle != "11-23 13:59" || card.Body != "贵州茅台\t1450.00\t+0.85%\n腾讯控股\t520.000\t-0.19%" {
 		t.Fatalf("multi: %+v %v", card, err)
 	}
 }

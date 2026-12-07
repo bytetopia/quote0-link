@@ -35,7 +35,7 @@
 
 - **被动 · 接收推送**：启用内置 Hook（Codex、Claude Code），或按页面上的「本机 API」说明（地址、token 文件、接口表、PowerShell/curl 示例）自行接入。
 - **主动 · 定时任务**：App 按时间表拉取数据并上屏。每个任务可选星期一至日、`HH:MM`–`HH:MM` 时间段和间隔分钟数；结束早于开始表示跨越午夜，开始等于结束表示全天。内容未变化时不会重复刷新墨水屏。任务保存在配置目录下 `Quote0 Link/tasks.json`。
-  - **股价**：腾讯行情接口，支持 `600519`、`sh600519`、`00700`、`hk00700`、`AAPL` 等，逗号分隔最多 3 个。
+  - **股价**：腾讯行情接口，支持 `600519`、`sh600519`、`00700`、`hk00700`、`AAPL` 等，逗号分隔最多 4 个。
   - **Teams 状态**：读取本机新版 Teams 的日志（`%LOCALAPPDATA%\Packages\MSTeams_8wekyb3d8bbwe\...\Logs`）中的状态与未读数，副标题显示当前 Teams 账户的显示名（从 Teams 的 `app_settings.json` 取账户 ID，再读本机 OneAuth 账户缓存的 `display_name`，读不到时显示「在线状态」），无需登录或 Graph 权限；仅 Windows。日志超过 20 分钟未更新显示「未运行」。
 
 主动任务与 Hook 共用一块屏幕，后写入者显示。
