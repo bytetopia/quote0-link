@@ -18,6 +18,7 @@
       <button type="button" class="nav-button" data-page="display" aria-current="page"><span aria-hidden="true">01</span>内容投送</button>
       <button type="button" class="nav-button" data-page="integrations"><span aria-hidden="true">02</span>应用集成</button>
       <button type="button" class="nav-button" data-page="maintenance"><span aria-hidden="true">03</span>设备维护</button>
+      <button type="button" class="nav-button" data-page="settings"><span aria-hidden="true">04</span>设置</button>
     </nav>
     <div class="sidebar-footer" id="sidebar-device" data-state="unknown" aria-live="polite">
       <div class="sidebar-device-title"><span class="device-dot" aria-hidden="true"></span><strong id="sidebar-connection">正在查找设备</strong></div>
@@ -159,6 +160,18 @@
           </details>
           <p id="maintenance-progress" role="status" aria-live="polite"></p>
         </div>
+      </div>
+    </section>
+    <section class="page" id="page-settings" aria-labelledby="heading-settings" hidden>
+      <header class="page-heading">
+        <p class="eyebrow">04 / SETTINGS</p>
+        <h1 id="heading-settings">设置</h1>
+        <p>调整 Quote0 Link 在本机上的运行方式。</p>
+      </header>
+      <div class="panel">
+        <div class="section-title"><h2>启动</h2><output id="settings-result" class="badge" role="status"></output></div>
+        <label class="inline"><input id="autostart" type="checkbox" disabled>登录系统时自动启动 Quote0 Link</label>
+        <p class="hint">启动后常驻系统托盘 / 菜单栏，不会自动打开管理页。移动了 App 位置后，请关闭再重新开启此项。</p>
       </div>
     </section>
   </main>

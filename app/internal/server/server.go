@@ -81,6 +81,8 @@ func (service *Service) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/integrations", service.auth(service.catalog))
 	mux.HandleFunc("PUT /v1/integrations/{id}", service.auth(service.configure))
 	mux.HandleFunc("GET /v1/api", service.auth(service.apiInfo))
+	mux.HandleFunc("GET /v1/settings", service.auth(service.getSettings))
+	mux.HandleFunc("PUT /v1/settings/autostart", service.auth(service.setAutostart))
 	if service.tasks != nil {
 		mux.HandleFunc("GET /v1/tasks", service.auth(service.listTasks))
 		mux.HandleFunc("POST /v1/tasks", service.auth(service.saveTask))

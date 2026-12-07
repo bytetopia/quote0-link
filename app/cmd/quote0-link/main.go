@@ -51,13 +51,14 @@ func main() {
 	port := flag.String("port", "", "explicit serial device (for example COM4)")
 	font := flag.String("font", "", "optional TTF, OTF or TTC font replacing the bundled Noto Sans SC for non-ASCII text")
 	headless := flag.Bool("headless", false, "start only the local server")
+	quiet := flag.Bool("autostart", false, "started at login: stay in the tray without opening the admin page")
 	flag.Parse()
-	if err := run(*port, *font, *headless); err != nil {
+	if err := run(*port, *font, *headless, *quiet); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func run(port, font string, headless bool) error {
+func run(port, font string, headless, quiet bool) error {
 	listener, err := net.Listen("tcp4", address)
 	if err != nil {
 		return fmt.Errorf("start local API: %w", err)
@@ -120,7 +121,7 @@ func run(port, font string, headless bool) error {
 	if headless {
 		<-ctx.Done()
 	} else {
-		tray(ctx, manager.CloseIdle, func() {
+		tray(ctx, manager.CloseIdle, !quiet, func() {
 			if err := openBrowser(baseURL + "/#" + token + "." + adminToken); err != nil {
 				log.Print(err)
 			}

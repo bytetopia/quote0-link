@@ -76,6 +76,8 @@ make package-mac package-windows
 
 完整包生成到 `dist/`，打包时从 Espressif 下载固定版本的独立版 `esptool` 并核对 SHA-256。用户不必安装 Python、ESP-IDF 或额外下载刷写工具。macOS 解压后可把 `.app` 拖到「应用程序」；Windows 应完整解压 ZIP，并保持 `maintenance/` 与 `.exe` 同目录。当前是开发构建：macOS 使用本地临时签名（未公证），Windows 为未签名便携包。每次启动会自动打开管理页，也可在菜单栏或系统托盘重新打开。App 路径变动后重新启用 Hook。
 
+管理页「设置」中可开启开机启动（无需管理员权限）：Windows 写入当前用户的 `HKCU\…\Run`，macOS 写入 `~/Library/LaunchAgents`，Linux 写入 `~/.config/autostart`。开机启动时只常驻托盘，不打开管理页。macOS 需先把 App 放进「应用程序」再开启；App 路径变动后请关闭再重新开启。
+
 ## 设备维护
 
 从系统托盘打开管理页，找到「设备维护」，按手机 Dot. App 的设备详情选择版本：

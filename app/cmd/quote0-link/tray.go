@@ -18,7 +18,7 @@ var trayTemplate []byte
 //go:embed tray-color.png
 var trayColor []byte
 
-func tray(ctx context.Context, canQuit func() bool, open func()) {
+func tray(ctx context.Context, canQuit func() bool, openNow bool, open func()) {
 	systray.Run(func() {
 		if runtime.GOOS == "darwin" {
 			systray.SetTemplateIcon(trayTemplate, trayTemplate)
@@ -28,7 +28,9 @@ func tray(ctx context.Context, canQuit func() bool, open func()) {
 		systray.SetTooltip("Quote0 Link")
 		manage := systray.AddMenuItem("打开管理页", "Quote0 Link")
 		quit := systray.AddMenuItem("退出 Quote0 Link", "停止服务")
-		go open()
+		if openNow {
+			go open()
+		}
 		go func() {
 			for {
 				select {

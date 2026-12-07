@@ -516,8 +516,33 @@ async function loadTasks() {
 
 refresh();
 refreshDevice();
+async function loadSettings() {
+  const box = byId('autostart');
+  try {
+    box.checked = (await api('settings')).autostart;
+    box.disabled = false;
+  } catch (error) {
+    byId('settings-result').value = error.message;
+  }
+}
+byId('autostart').onchange = async event => {
+  const box = event.target;
+  const result = byId('settings-result');
+  box.disabled = true;
+  try {
+    box.checked = (await api('settings/autostart', 'PUT', {enabled: box.checked})).autostart;
+    result.value = box.checked ? '已开启开机启动' : '已关闭开机启动';
+  } catch (error) {
+    box.checked = !box.checked;
+    result.value = error.message;
+  } finally {
+    box.disabled = false;
+  }
+};
+
 loadIntegrations();
 loadApiInfo();
+loadSettings();
 loadTasks();
 setInterval(refresh, 1200);
 setInterval(refreshDevice, 4500);
